@@ -107,6 +107,9 @@ class TodoApp {
     // Voice speech recognition placeholder
     this.recognition = null;
     this.isRecording = false;
+    this.voiceRecognition = null;
+    this.isVoiceOverlayListening = false;
+    this.parsedTaskResults = null;
 
     // Charts instances
     this.charts = {
@@ -216,6 +219,22 @@ class TodoApp {
     
     // Sidebar list
     this.sidebarCategoryList = document.getElementById('sidebarCategoryList');
+
+    // Voice Assistant UI elements
+    this.voiceOverlay = document.getElementById('voiceOverlay');
+    this.voiceListenState = document.getElementById('voiceListenState');
+    this.voiceResultState = document.getElementById('voiceResultState');
+    this.voiceStatusText = document.getElementById('voiceStatusText');
+    this.voiceLiveTranscript = document.getElementById('voiceLiveTranscript');
+    this.voiceWaveform = document.getElementById('voiceWaveform');
+    this.voiceMicCircleBtn = document.getElementById('voiceMicCircleBtn');
+    this.voiceStatusAnalyzing = document.getElementById('voiceStatusAnalyzing');
+    this.parsedTaskCard = document.getElementById('parsedTaskCard');
+    this.voiceFallbackInput = document.getElementById('voiceFallbackInput');
+    this.voiceFallbackSubmitBtn = document.getElementById('voiceFallbackSubmitBtn');
+    this.sidebarVoiceTaskBtn = document.getElementById('sidebarVoiceTaskBtn');
+    this.taskReminderInput = document.getElementById('taskReminderInput');
+    this.editTaskReminder = document.getElementById('editTaskReminder');
   }
 
   setupEventListeners() {
@@ -501,55 +520,530 @@ class TodoApp {
       this.updateBulkActionBar();
       this.renderTaskCardsOnly();
     });
+
+    // 25. Sidebar Voice Task Button
+    if (this.sidebarVoiceTaskBtn) {
+      this.sidebarVoiceTaskBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.openVoiceOverlay();
+      });
+    }
+
+    // Voice overlay close
+    const closeOverlayBtn = document.getElementById('closeVoiceOverlayBtn');
+    if (closeOverlayBtn) {
+      closeOverlayBtn.addEventListener('click', () => this.closeVoiceOverlay());
+    }
+
+    // Voice mic toggle inside overlay
+    if (this.voiceMicCircleBtn) {
+      this.voiceMicCircleBtn.addEventListener('click', () => {
+        this.handleVoiceOverlayMicToggle();
+      });
+    }
+
+    // Fallback Submit
+    if (this.voiceFallbackSubmitBtn) {
+      this.voiceFallbackSubmitBtn.addEventListener('click', () => {
+        const text = this.voiceFallbackInput.value.trim();
+        if (text) {
+          this.processVoiceTranscript(text);
+          this.voiceFallbackInput.value = '';
+        }
+      });
+    }
+    if (this.voiceFallbackInput) {
+      this.voiceFallbackInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const text = this.voiceFallbackInput.value.trim();
+          if (text) {
+            this.processVoiceTranscript(text);
+            this.voiceFallbackInput.value = '';
+          }
+        }
+      });
+    }
+
+    // Action buttons inside parsed card
+    const saveImmediatelyBtn = document.getElementById('voiceSaveImmediatelyBtn');
+    if (saveImmediatelyBtn) {
+      saveImmediatelyBtn.addEventListener('click', () => {
+        this.saveVoiceTaskImmediately();
+      });
+    }
+
+    const editReviewBtn = document.getElementById('voiceEditReviewBtn');
+    if (editReviewBtn) {
+      editReviewBtn.addEventListener('click', () => {
+        this.reviewVoiceTask();
+      });
+    }
   }
 
   setupSpeechRecognition() {
+    // Basic setup for the API instance
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
-      this.recognition = new SpeechRecognition();
-      this.recognition.continuous = false;
-      this.recognition.lang = 'en-US';
-      this.recognition.interimResults = false;
+      this.voiceRecognition = new SpeechRecognition();
+      this.voiceRecognition.continuous = false;
+      this.voiceRecognition.lang = 'en-IN'; // Mix of Hindi and English
+      this.voiceRecognition.interimResults = true;
 
-      this.recognition.onstart = () => {
-        this.isRecording = true;
-        this.voiceInputBtn.classList.add('recording');
-        this.taskTitleInput.placeholder = "Listening...";
+      this.voiceRecognition.onstart = () => {
+        this.isVoiceOverlayListening = true;
+        if (this.voiceMicCircleBtn) this.voiceMicCircleBtn.classList.add('listening');
+        if (this.voiceWaveform) this.voiceWaveform.classList.add('active');
+        if (this.voiceStatusText) this.voiceStatusText.innerText = "Listening... Speak naturally!";
       };
 
-      this.recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        this.taskTitleInput.value = transcript;
-        this.showToast(`Recognized: "${transcript}"`, 'success');
+      this.voiceRecognition.onresult = (event) => {
+        let interimTranscript = '';
+        let finalTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interimTranscript += event.results[i][0].transcript;
+          }
+        }
+
+        const displayTranscript = finalTranscript || interimTranscript;
+        if (this.voiceLiveTranscript && displayTranscript) {
+          this.voiceLiveTranscript.innerText = displayTranscript;
+          this.voiceLiveTranscript.classList.add('has-text');
+        }
       };
 
-      this.recognition.onerror = (event) => {
-        console.error('Speech recognition error', event.error);
-        this.showToast('Voice input error. Try again.', 'danger');
-        this.stopSpeechRecording();
+      this.voiceRecognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        if (event.error === 'not-allowed') {
+          this.showToast('Microphone permission denied.', 'danger');
+        } else {
+          this.showToast(`Voice search error: ${event.error}`, 'danger');
+        }
+        this.stopVoiceOverlayListening();
       };
 
-      this.recognition.onend = () => {
-        this.stopSpeechRecording();
+      this.voiceRecognition.onend = () => {
+        const transcript = this.voiceLiveTranscript.innerText.trim();
+        this.stopVoiceOverlayListening();
+        if (transcript && transcript !== 'Say something naturally... "Lunch tomorrow at 1 PM" or "Kal 5 baje meeting"') {
+          this.processVoiceTranscript(transcript);
+        }
       };
     } else {
-      this.voiceInputBtn.style.display = 'none'; // Speech recognition not supported in this browser
+      console.log('Web Speech API is not supported in this browser.');
+    }
+  }
+
+  openVoiceOverlay() {
+    if (this.voiceOverlay) {
+      this.voiceOverlay.classList.add('active');
+    }
+
+    // Reset overlay layout
+    if (this.voiceListenState) this.voiceListenState.style.display = 'flex';
+    if (this.voiceResultState) this.voiceResultState.style.display = 'none';
+    if (this.voiceLiveTranscript) {
+      this.voiceLiveTranscript.innerText = 'Say something naturally... "Lunch tomorrow at 1 PM" or "Kal 5 baje meeting"';
+      this.voiceLiveTranscript.classList.remove('has-text');
+    }
+    if (this.voiceStatusText) this.voiceStatusText.innerText = 'Click the microphone to start';
+    if (this.voiceMicCircleBtn) this.voiceMicCircleBtn.classList.remove('listening');
+    if (this.voiceWaveform) this.voiceWaveform.classList.remove('active');
+
+    // Auto-start listening if supported
+    if (this.voiceRecognition) {
+      setTimeout(() => {
+        this.startVoiceOverlayListening();
+      }, 300);
+    } else {
+      this.showToast('Speech recognition not supported. Type your task below.', 'warning');
+    }
+  }
+
+  closeVoiceOverlay() {
+    this.stopVoiceOverlayListening();
+    if (this.voiceOverlay) {
+      this.voiceOverlay.classList.remove('active');
+    }
+    this.parsedTaskResults = null;
+  }
+
+  startVoiceOverlayListening() {
+    if (!this.voiceRecognition) return;
+    try {
+      this.voiceRecognition.start();
+    } catch (e) {
+      console.error('Failed to start speech recognition:', e);
+    }
+  }
+
+  stopVoiceOverlayListening() {
+    this.isVoiceOverlayListening = false;
+    if (this.voiceMicCircleBtn) this.voiceMicCircleBtn.classList.remove('listening');
+    if (this.voiceWaveform) this.voiceWaveform.classList.remove('active');
+    if (this.voiceRecognition) {
+      try {
+        this.voiceRecognition.stop();
+      } catch (e) {}
+    }
+  }
+
+  handleVoiceOverlayMicToggle() {
+    if (this.isVoiceOverlayListening) {
+      this.stopVoiceOverlayListening();
+      if (this.voiceStatusText) this.voiceStatusText.innerText = 'Stopped listening';
+    } else {
+      if (this.voiceLiveTranscript) {
+        this.voiceLiveTranscript.innerText = '';
+        this.voiceLiveTranscript.classList.remove('has-text');
+      }
+      this.startVoiceOverlayListening();
     }
   }
 
   handleVoiceInput() {
-    if (!this.recognition) return;
-    if (this.isRecording) {
-      this.recognition.stop();
-    } else {
-      this.recognition.start();
-    }
+    this.openVoiceOverlay();
   }
 
   stopSpeechRecording() {
-    this.isRecording = false;
-    this.voiceInputBtn.classList.remove('recording');
-    this.taskTitleInput.placeholder = "What do you need to do today?";
+    this.stopVoiceOverlayListening();
+  }
+
+  processVoiceTranscript(transcript) {
+    if (this.voiceListenState) this.voiceListenState.style.display = 'none';
+    if (this.voiceResultState) this.voiceResultState.style.display = 'flex';
+    if (this.voiceStatusAnalyzing) this.voiceStatusAnalyzing.style.display = 'flex';
+    if (this.parsedTaskCard) this.parsedTaskCard.style.display = 'none';
+
+    // Simulate smart AI analysis delay
+    setTimeout(() => {
+      const parsed = this.parseVoiceTranscript(transcript);
+      this.parsedTaskResults = parsed;
+
+      // Populate elements
+      document.getElementById('parsedTitle').innerText = parsed.title;
+      
+      const d = parsed.dueDate ? new Date(parsed.dueDate.split('-')[0], parsed.dueDate.split('-')[1]-1, parsed.dueDate.split('-')[2]) : null;
+      const formattedDate = d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Today';
+      document.getElementById('parsedDate').innerText = formattedDate;
+      document.getElementById('parsedTime').innerText = parsed.dueTime || 'Not set';
+      
+      const catObj = this.categories.find(c => c.id === parsed.category) || { name: parsed.category };
+      document.getElementById('parsedCategory').innerText = catObj.name;
+      
+      document.getElementById('parsedPriority').innerText = parsed.priority.charAt(0).toUpperCase() + parsed.priority.slice(1);
+      document.getElementById('parsedReminder').innerText = parsed.reminder ? 'Yes' : 'No';
+
+      if (this.voiceStatusAnalyzing) this.voiceStatusAnalyzing.style.display = 'none';
+      if (this.parsedTaskCard) this.parsedTaskCard.style.display = 'flex';
+      
+      // Success micro-sound or confetti trigger if they want
+      confetti({ particleCount: 30, spread: 40, origin: { y: 0.6 } });
+    }, 800);
+  }
+
+  saveVoiceTaskImmediately() {
+    if (!this.parsedTaskResults) return;
+    
+    const cat = this.categories.find(c => c.id === this.parsedTaskResults.category);
+    let taskColor = '#3B82F6';
+    let taskEmoji = '📝';
+    if (cat) {
+      taskColor = cat.color;
+      const emojiMap = { briefcase: '💼', user: '👤', book: '📚', 'shopping-cart': '🛒', dumbbell: '💪', plane: '✈️', 'dollar-sign': '💰', heart: '❤️' };
+      taskEmoji = emojiMap[cat.icon] || '📝';
+    }
+
+    const newTask = {
+      id: `task-${Date.now()}`,
+      title: this.parsedTaskResults.title,
+      desc: 'Created via AI Voice Assistant',
+      category: this.parsedTaskResults.category,
+      priority: this.parsedTaskResults.priority,
+      dueDate: this.parsedTaskResults.dueDate,
+      dueTime: this.parsedTaskResults.dueTime,
+      color: taskColor,
+      emoji: taskEmoji,
+      completed: false,
+      progress: 0,
+      pinned: false,
+      favorite: false,
+      archived: false,
+      reminder: this.parsedTaskResults.reminder,
+      createdTime: Date.now()
+    };
+
+    this.tasks.push(newTask);
+    this.saveTasks();
+    
+    // Success effects
+    confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
+    this.showToast('Voice task added successfully.', 'success');
+    
+    this.closeVoiceOverlay();
+    this.render();
+  }
+
+  reviewVoiceTask() {
+    if (!this.parsedTaskResults) return;
+
+    this.taskTitleInput.value = this.parsedTaskResults.title;
+    this.taskDescInput.value = 'Created via AI Voice Assistant';
+    this.taskCategorySelect.value = this.parsedTaskResults.category;
+    this.taskPrioritySelect.value = this.parsedTaskResults.priority;
+    this.taskDueDateInput.value = this.parsedTaskResults.dueDate;
+    this.taskDueTimeInput.value = this.parsedTaskResults.dueTime;
+    if (this.taskReminderInput) this.taskReminderInput.checked = this.parsedTaskResults.reminder;
+
+    // Apply color and emoji matching the category
+    const cat = this.categories.find(c => c.id === this.parsedTaskResults.category);
+    if (cat) {
+      this.activeColorLabel = cat.color;
+      const emojiMap = { briefcase: '💼', user: '👤', book: '📚', 'shopping-cart': '🛒', dumbbell: '💪', plane: '✈️', 'dollar-sign': '💰', heart: '❤️' };
+      this.activeEmoji = emojiMap[cat.icon] || '📝';
+      this.selectedEmojiDisplay.innerText = this.activeEmoji;
+
+      document.querySelectorAll('.color-options .color-dot').forEach(d => {
+        d.classList.remove('active');
+        if (d.getAttribute('data-color') === cat.color) {
+          d.classList.add('active');
+        }
+      });
+    }
+
+    this.closeVoiceOverlay();
+    
+    // Focus and expand form
+    this.taskTitleInput.focus();
+    this.taskInputExpanded.style.display = 'flex';
+    this.showToast('Voice task details loaded into form.', 'info');
+  }
+
+  parseVoiceTranscript(text) {
+    const originalText = text;
+    text = text.toLowerCase().trim();
+
+    const parsed = {
+      title: '',
+      dueDate: new Date().toISOString().split('T')[0],
+      dueTime: '',
+      category: 'personal',
+      priority: 'medium',
+      reminder: false
+    };
+
+    let matchedPhrases = [];
+
+    const getNextWeekday = (dayName) => {
+      const weekdays = {
+        sunday: 0, ravivar: 0,
+        monday: 1, somvar: 1,
+        tuesday: 2, mangalvar: 2,
+        wednesday: 3, budhvar: 3,
+        thursday: 4, guruvar: 4, veervar: 4,
+        friday: 5, shukravar: 5,
+        saturday: 6, shanivar: 6
+      };
+      const targetDay = weekdays[dayName];
+      if (targetDay === undefined) return null;
+      const today = new Date();
+      const todayDay = today.getDay();
+      let diff = targetDay - todayDay;
+      if (diff <= 0) diff += 7;
+      const nextDate = new Date();
+      nextDate.setDate(today.getDate() + diff);
+      return nextDate.toISOString().split('T')[0];
+    };
+
+    if (/\btomorrow\b/i.test(text) || /\bkal\b/i.test(text)) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      parsed.dueDate = tomorrow.toISOString().split('T')[0];
+      const match = text.match(/\btomorrow\b|\bkal\b/i);
+      if (match) matchedPhrases.push(match[0]);
+    }
+    else if (/\bday after tomorrow\b/i.test(text) || /\bparso\b/i.test(text)) {
+      const dayAfter = new Date();
+      dayAfter.setDate(dayAfter.getDate() + 2);
+      parsed.dueDate = dayAfter.toISOString().split('T')[0];
+      const match = text.match(/\bday after tomorrow\b|\bparso\b/i);
+      if (match) matchedPhrases.push(match[0]);
+    }
+    else if (/\btoday\b/i.test(text) || /\baaj\b/i.test(text)) {
+      parsed.dueDate = new Date().toISOString().split('T')[0];
+      const match = text.match(/\btoday\b|\baaj\b/i);
+      if (match) matchedPhrases.push(match[0]);
+    }
+    else {
+      const weekdayRegex = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|somvar|mangalvar|budhvar|guruvar|veervar|shukravar|shanivar|ravivar)\b/i;
+      const match = text.match(weekdayRegex);
+      if (match) {
+        const dateStr = getNextWeekday(match[1].toLowerCase());
+        if (dateStr) {
+          parsed.dueDate = dateStr;
+          matchedPhrases.push(match[0]);
+        }
+      }
+    }
+
+    const hindiNumbers = {
+      ek: 1, do: 2, teen: 3, chaar: 4, char: 4, paanch: 5, panch: 5, che: 6, chhah: 6, saat: 7, aath: 8, nau: 9, das: 10, gyarah: 11, barah: 12
+    };
+
+    let hour = null;
+    let minute = 0;
+    let isPm = false;
+    let isAm = false;
+    let timeMatchedText = '';
+
+    const engTimeRegex = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i;
+    const engTimeMatch = text.match(engTimeRegex);
+
+    if (engTimeMatch) {
+      hour = parseInt(engTimeMatch[1]);
+      if (engTimeMatch[2]) minute = parseInt(engTimeMatch[2]);
+      if (engTimeMatch[3].toLowerCase() === 'pm') isPm = true;
+      if (engTimeMatch[3].toLowerCase() === 'am') isAm = true;
+      timeMatchedText = engTimeMatch[0];
+    } else {
+      const digitBajeRegex = /(\d{1,2})\s*baje/i;
+      const wordBajeRegex = /\b(ek|do|teen|chaar|char|paanch|panch|che|chhah|saat|aath|nau|das|gyarah|barah)\s*baje/i;
+
+      const digitMatch = text.match(digitBajeRegex);
+      const wordMatch = text.match(wordBajeRegex);
+
+      if (digitMatch) {
+        hour = parseInt(digitMatch[1]);
+        timeMatchedText = digitMatch[0];
+      } else if (wordMatch) {
+        hour = hindiNumbers[wordMatch[1].toLowerCase()];
+        timeMatchedText = wordMatch[0];
+      }
+    }
+
+    if (hour !== null && hour >= 1 && hour <= 12) {
+      if (/\b(sham|shyaam|evening|dopahar|afternoon|raat|night)\b/i.test(text)) {
+        isPm = true;
+        const match = text.match(/\b(sham|shyaam|evening|dopahar|afternoon|raat|night)\b/i);
+        if (match) matchedPhrases.push(match[0]);
+      } else if (/\b(subah|morning)\b/i.test(text)) {
+        isAm = true;
+        const match = text.match(/\b(subah|morning)\b/i);
+        if (match) matchedPhrases.push(match[0]);
+      }
+
+      if (!isPm && !isAm) {
+        if (hour === 9 || hour === 10 || hour === 11) {
+          isAm = true;
+        } else {
+          isPm = true;
+        }
+      }
+
+      let finalHour = hour;
+      if (isPm && hour < 12) finalHour += 12;
+      if (isAm && hour === 12) finalHour = 0;
+
+      parsed.dueTime = `${String(finalHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      if (timeMatchedText) matchedPhrases.push(timeMatchedText);
+      parsed.reminder = true;
+    }
+
+    if (/\b(remind|reminder|yaad|notification|bell)\b/i.test(text)) {
+      parsed.reminder = true;
+      const match = text.match(/\b(remind|reminder|yaad|notification|bell)\b/i);
+      if (match) matchedPhrases.push(match[0]);
+    }
+
+    const priorityKeywords = {
+      urgent: ['urgent', 'extremely urgent', 'bohot zaroori', 'bahut zaroori', 'turant'],
+      high: ['high', 'important', 'zaroori', 'priority'],
+      medium: ['medium', 'normal', 'theek', 'theek thaak'],
+      low: ['low', 'chill', 'halka', 'easy', 'fursat']
+    };
+
+    for (const [priKey, keywords] of Object.entries(priorityKeywords)) {
+      for (const keyword of keywords) {
+        const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+        if (regex.test(text)) {
+          parsed.priority = priKey;
+          const match = text.match(regex);
+          if (match) matchedPhrases.push(match[0]);
+          break;
+        }
+      }
+    }
+
+    const categoryKeywords = {
+      work: ['work', 'office', 'meeting', 'sprint', 'kaam', 'job', 'project', 'client', 'presentation'],
+      personal: ['personal', 'home', 'ghar', 'family', 'self', 'own'],
+      study: ['study', 'exam', 'book', 'class', 'course', 'padhai', 'homework', 'lecture', 'read', 'learn'],
+      shopping: ['buy', 'groceries', 'market', 'shopping', 'khareedna', 'milk', 'store', 'mall', 'purchase'],
+      fitness: ['gym', 'workout', 'fitness', 'run', 'exercise', 'jog', 'yoga', 'walk', 'training'],
+      travel: ['travel', 'flight', 'trip', 'ticket', 'ghumna', 'hotel', 'luggage', 'booking'],
+      finance: ['finance', 'money', 'bill', 'payment', 'bank', 'salary', 'paisa', 'tax', 'rent', 'fees'],
+      health: ['doctor', 'health', 'appointment', 'medicine', 'checkup', 'bimar', 'hospital', 'dentist', 'clinic']
+    };
+
+    let categoryMatched = false;
+    for (const [catKey, keywords] of Object.entries(categoryKeywords)) {
+      for (const keyword of keywords) {
+        const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+        if (regex.test(text)) {
+          parsed.category = catKey;
+          categoryMatched = true;
+          const match = text.match(regex);
+          if (match) matchedPhrases.push(match[0]);
+          break;
+        }
+      }
+      if (categoryMatched) break;
+    }
+
+    if (!categoryMatched && this.categories) {
+      for (const cat of this.categories) {
+        const regex = new RegExp(`\\b${cat.name.toLowerCase()}\\b`, 'i');
+        if (regex.test(text)) {
+          parsed.category = cat.id;
+          const match = text.match(regex);
+          if (match) matchedPhrases.push(match[0]);
+          break;
+        }
+      }
+    }
+
+    let cleanedTitle = originalText;
+    matchedPhrases.sort((a, b) => b.length - a.length);
+
+    matchedPhrases.forEach(phrase => {
+      const regex = new RegExp(phrase.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'gi');
+      cleanedTitle = cleanedTitle.replace(regex, '');
+    });
+
+    const prepositions = [
+      '\\bat\\b', '\\bon\\b', '\\bin\\b', '\\bto\\b', '\\bfor\\b', '\\bby\\b', '\\bwith\\b', '\\bfrom\\b', '\\bof\\b',
+      '\\bko\\b', '\\bpar\\b', '\\bse\\b', '\\bke\\b', '\\bliye\\b', '\\bhai\\b', '\\bjana\\b', '\\bkarna\\b', '\\bmujhe\\b',
+      '\\bneed to\\b', '\\bwant to\\b', '\\bplease\\b', '\\bmein\\b', '\\bpar\\b', '\\bki\\b'
+    ];
+
+    prepositions.forEach(prep => {
+      const regex = new RegExp(prep, 'gi');
+      cleanedTitle = cleanedTitle.replace(regex, '');
+    });
+
+    cleanedTitle = cleanedTitle.replace(/\s+/g, ' ').trim();
+    cleanedTitle = cleanedTitle.replace(/^[^a-zA-Z0-9\u0900-\u097F]+|[^a-zA-Z0-9\u0900-\u097F]+$/g, '').trim();
+
+    if (cleanedTitle) {
+      parsed.title = cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1);
+    } else {
+      parsed.title = "Voice Task";
+    }
+
+    return parsed;
   }
 
   // ==========================================================================
@@ -561,6 +1055,7 @@ class TodoApp {
     this.taskDescInput.value = '';
     this.taskDueDateInput.value = '';
     this.taskDueTimeInput.value = '';
+    if (this.taskReminderInput) this.taskReminderInput.checked = false;
     this.taskInputExpanded.style.display = 'none';
     this.activeColorLabel = '#3B82F6';
     this.activeEmoji = '📝';
@@ -591,6 +1086,7 @@ class TodoApp {
       pinned: false,
       favorite: false,
       archived: false,
+      reminder: this.taskReminderInput ? this.taskReminderInput.checked : false,
       createdTime: Date.now()
     };
 
@@ -715,6 +1211,9 @@ class TodoApp {
       document.getElementById('editTaskDueDate').value = task.dueDate || '';
       document.getElementById('editTaskDueTime').value = task.dueTime || '';
       
+      const reminderInput = document.getElementById('editTaskReminder');
+      if (reminderInput) reminderInput.checked = !!task.reminder;
+      
       // select emoji
       document.getElementById('editSelectedEmojiDisplay').innerText = task.emoji || '📝';
       
@@ -747,6 +1246,9 @@ class TodoApp {
       task.dueDate = document.getElementById('editTaskDueDate').value;
       task.dueTime = document.getElementById('editTaskDueTime').value;
       task.emoji = document.getElementById('editSelectedEmojiDisplay').innerText;
+      
+      const reminderInput = document.getElementById('editTaskReminder');
+      if (reminderInput) task.reminder = reminderInput.checked;
       
       const activeColorDot = document.querySelector('#editColorOptions .color-dot.active');
       if (activeColorDot) {
@@ -1124,6 +1626,7 @@ class TodoApp {
             <div class="task-indicators">
               ${task.pinned ? `<i data-lucide="pin" class="indicator-icon"></i>` : ''}
               ${task.favorite ? `<i data-lucide="heart" class="indicator-icon heart"></i>` : ''}
+              ${task.reminder ? `<i data-lucide="bell" class="indicator-icon reminder-icon" title="Reminder Active"></i>` : ''}
             </div>
           </div>
           ${task.desc ? `<p class="task-desc-text">${task.desc}</p>` : ''}

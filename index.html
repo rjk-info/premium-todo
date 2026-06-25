@@ -119,11 +119,16 @@
 
       <!-- Left Sidebar: Filters & Categories -->
       <aside class="workspace-sidebar">
-        <!-- New Task Button Trigger -->
-        <button id="sidebarNewTaskBtn" class="btn btn-primary btn-full-width">
-          <i data-lucide="plus"></i>
-          <span>Add New Task</span>
-        </button>
+        <!-- New Task Button Trigger Row -->
+        <div class="sidebar-action-row">
+          <button id="sidebarNewTaskBtn" class="btn btn-primary">
+            <i data-lucide="plus"></i>
+            <span>Add New Task</span>
+          </button>
+          <button id="sidebarVoiceTaskBtn" class="btn-voice-floating" title="Voice Task (AI Mode)">
+            <i data-lucide="mic"></i>
+          </button>
+        </div>
 
         <!-- Filters Section -->
         <div class="sidebar-section">
@@ -283,6 +288,15 @@
                       <span>📌</span><span>🔔</span><span>📅</span><span>🥗</span>
                     </div>
                   </div>
+                </div>
+
+                <!-- Reminder Selector -->
+                <div class="reminder-selector-wrapper">
+                  <label class="reminder-checkbox-label">
+                    <input type="checkbox" id="taskReminderInput">
+                    <i data-lucide="bell"></i>
+                    <span>Set Reminder</span>
+                  </label>
                 </div>
               </div>
 
@@ -613,6 +627,15 @@
               </div>
             </div>
           </div>
+
+          <!-- Reminder checkbox trigger in edit modal -->
+          <div class="reminder-selector-wrapper">
+            <label class="reminder-checkbox-label">
+              <input type="checkbox" id="editTaskReminder">
+              <i data-lucide="bell"></i>
+              <span>Set Reminder</span>
+            </label>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -688,6 +711,110 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-primary btn-full-width" id="closeShortcutsFooterBtn">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI VOICE TASK OVERLAY -->
+  <div class="voice-overlay-container" id="voiceOverlay">
+    <div class="voice-overlay-content">
+      <!-- Header / Close button -->
+      <div class="voice-overlay-header">
+        <h3>AI Voice Assistant</h3>
+        <button class="voice-close-btn" id="closeVoiceOverlayBtn"><i data-lucide="x"></i></button>
+      </div>
+
+      <!-- Listening Screen (State 1) -->
+      <div class="voice-listen-state" id="voiceListenState">
+        <div class="voice-mic-container">
+          <div class="voice-pulse-ring ring-1"></div>
+          <div class="voice-pulse-ring ring-2"></div>
+          <div class="voice-mic-btn" id="voiceMicCircleBtn">
+            <i data-lucide="mic" class="mic-icon-large"></i>
+          </div>
+        </div>
+
+        <div class="waveform-container" id="voiceWaveform">
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+
+        <p class="voice-status-text" id="voiceStatusText">Listening...</p>
+        
+        <!-- Live transcription display -->
+        <div class="transcription-box" id="voiceLiveTranscript">
+          Say something naturally... "Lunch tomorrow at 1 PM" or "Kal 5 baje meeting"
+        </div>
+      </div>
+
+      <!-- Analysis / Result Screen (State 2) -->
+      <div class="voice-result-state" id="voiceResultState" style="display: none;">
+        <div class="status-analyzing" id="voiceStatusAnalyzing">
+          <div class="spinner-premium"></div>
+          <p>Extracting details with AI...</p>
+        </div>
+
+        <div class="parsed-task-card" id="parsedTaskCard" style="display: none;">
+          <div class="success-icon-wrapper">
+            <div class="success-checkmark">
+              <i data-lucide="check"></i>
+            </div>
+          </div>
+          <h4>Voice Task Extracted!</h4>
+          
+          <div class="parsed-fields-grid">
+            <div class="parsed-field">
+              <span class="field-label"><i data-lucide="type"></i> Title</span>
+              <span class="field-value text-highlight" id="parsedTitle">-</span>
+            </div>
+            <div class="parsed-field">
+              <span class="field-label"><i data-lucide="calendar"></i> Date</span>
+              <span class="field-value" id="parsedDate">-</span>
+            </div>
+            <div class="parsed-field">
+              <span class="field-label"><i data-lucide="clock"></i> Time</span>
+              <span class="field-value" id="parsedTime">-</span>
+            </div>
+            <div class="parsed-field">
+              <span class="field-label"><i data-lucide="tag"></i> Category</span>
+              <span class="field-value" id="parsedCategory">-</span>
+            </div>
+            <div class="parsed-field">
+              <span class="field-label"><i data-lucide="flag"></i> Priority</span>
+              <span class="field-value" id="parsedPriority">-</span>
+            </div>
+            <div class="parsed-field">
+              <span class="field-label"><i data-lucide="bell"></i> Reminder</span>
+              <span class="field-value" id="parsedReminder">-</span>
+            </div>
+          </div>
+
+          <div class="voice-actions-row">
+            <button class="btn btn-secondary btn-full-width" id="voiceEditReviewBtn">
+              <i data-lucide="edit-3"></i> Edit & Review
+            </button>
+            <button class="btn btn-gradient btn-full-width" id="voiceSaveImmediatelyBtn">
+              <i data-lucide="sparkles"></i> Save Immediately
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fallback / Simulated Text input in case SpeechRecognition fails or is unsupported -->
+      <div class="voice-fallback-container" id="voiceFallbackContainer">
+        <span class="divider-text">Or type your natural language request</span>
+        <div class="fallback-input-wrapper">
+          <input type="text" id="voiceFallbackInput" placeholder="e.g. Lunch with Mom tomorrow at 2 PM...">
+          <button class="btn btn-primary btn-sm" id="voiceFallbackSubmitBtn">Parse</button>
+        </div>
       </div>
     </div>
   </div>
