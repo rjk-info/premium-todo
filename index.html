@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZenithTask // Premium Productivity Hub</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- html2pdf.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- App Wrapper -->
+  <div class="app-container">
+
+    <!-- Header Section -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo-container">
+          <div class="logo-icon-wrapper">
+            <i data-lucide="check-square" class="logo-icon"></i>
+          </div>
+          <span class="logo-text">ZenithTask</span>
+        </div>
+        <div class="title-date-container">
+          <h1 class="header-title">My Tasks</h1>
+          <span class="current-date" id="currentDateDisplay">Thursday, June 25, 2026</span>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <div class="search-wrapper">
+          <i data-lucide="search" class="search-icon"></i>
+          <input type="text" id="taskSearchInput" placeholder="Search by title, description, category, tags...">
+          <span class="search-shortcut">/</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Quick View Controls (Theme, Help, Profile) -->
+        <button id="themeToggleBtn" class="header-action-btn" aria-label="Toggle Theme" title="Toggle Theme (T)">
+          <i data-lucide="sun" class="sun-icon"></i>
+          <i data-lucide="moon" class="moon-icon"></i>
+        </button>
+        <button id="shortcutsBtn" class="header-action-btn" aria-label="Keyboard Shortcuts" title="Keyboard Shortcuts (?)">
+          <i data-lucide="keyboard"></i>
+        </button>
+        <div class="user-profile">
+          <div class="avatar-ring">
+            <span class="avatar-letter">U</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dashboard/Stats Dashboard Row -->
+    <section class="dashboard-stats">
+      <div class="stat-card" data-stat="total">
+        <div class="stat-content">
+          <span class="stat-label">Total Tasks</span>
+          <h2 class="stat-value" id="statTotalTasks">0</h2>
+          <div class="stat-change text-secondary">Active backlog</div>
+        </div>
+        <div class="stat-icon-container bg-primary-soft">
+          <i data-lucide="layers" class="text-primary"></i>
+        </div>
+      </div>
+
+      <div class="stat-card" data-stat="completed">
+        <div class="stat-content">
+          <span class="stat-label">Completed Tasks</span>
+          <h2 class="stat-value" id="statCompletedTasks">0</h2>
+          <div class="stat-progress-bar">
+            <div class="stat-progress-fill" id="statCompletedProgress" style="width: 0%"></div>
+          </div>
+          <div class="stat-change text-success" id="statCompletedPct">0% completion rate</div>
+        </div>
+        <div class="stat-icon-container bg-success-soft">
+          <i data-lucide="check-circle-2" class="text-success"></i>
+        </div>
+      </div>
+
+      <div class="stat-card" data-stat="pending">
+        <div class="stat-content">
+          <span class="stat-label">Pending Tasks</span>
+          <h2 class="stat-value" id="statPendingTasks">0</h2>
+          <div class="stat-change text-warning" id="statPendingCount">0 remaining</div>
+        </div>
+        <div class="stat-icon-container bg-warning-soft">
+          <i data-lucide="clock" class="text-warning"></i>
+        </div>
+      </div>
+
+      <div class="stat-card" data-stat="today">
+        <div class="stat-content">
+          <span class="stat-label">Today's Tasks</span>
+          <h2 class="stat-value" id="statTodayTasks">0</h2>
+          <div class="stat-change text-danger" id="statTodayRemaining">0 remaining</div>
+        </div>
+        <div class="stat-icon-container bg-danger-soft">
+          <i data-lucide="calendar-days" class="text-danger"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace Layout -->
+    <main class="workspace-layout">
+
+      <!-- Left Sidebar: Filters & Categories -->
+      <aside class="workspace-sidebar">
+        <!-- New Task Button Trigger -->
+        <button id="sidebarNewTaskBtn" class="btn btn-primary btn-full-width">
+          <i data-lucide="plus"></i>
+          <span>Add New Task</span>
+        </button>
+
+        <!-- Filters Section -->
+        <div class="sidebar-section">
+          <h3 class="sidebar-section-title">Filters</h3>
+          <ul class="filter-list">
+            <li class="filter-item active" data-filter="all">
+              <i data-lucide="list-todo"></i>
+              <span>All Tasks</span>
+              <span class="filter-badge" id="badgeAll">0</span>
+            </li>
+            <li class="filter-item" data-filter="today">
+              <i data-lucide="calendar"></i>
+              <span>Today's Tasks</span>
+              <span class="filter-badge" id="badgeToday">0</span>
+            </li>
+            <li class="filter-item" data-filter="pending">
+              <i data-lucide="clock-4"></i>
+              <span>Pending</span>
+              <span class="filter-badge" id="badgePending">0</span>
+            </li>
+            <li class="filter-item" data-filter="completed">
+              <i data-lucide="badge-check"></i>
+              <span>Completed</span>
+              <span class="filter-badge" id="badgeCompleted">0</span>
+            </li>
+            <li class="filter-item" data-filter="high-priority">
+              <i data-lucide="alert-triangle"></i>
+              <span>High Priority</span>
+              <span class="filter-badge" id="badgeHigh">0</span>
+            </li>
+            <li class="filter-item" data-filter="favorites">
+              <i data-lucide="heart"></i>
+              <span>Favorites</span>
+              <span class="filter-badge" id="badgeFavorites">0</span>
+            </li>
+            <li class="filter-item" data-filter="pinned">
+              <i data-lucide="pin"></i>
+              <span>Pinned</span>
+              <span class="filter-badge" id="badgePinned">0</span>
+            </li>
+            <li class="filter-item" data-filter="archived">
+              <i data-lucide="archive"></i>
+              <span>Archived</span>
+              <span class="filter-badge" id="badgeArchived">0</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Categories Section -->
+        <div class="sidebar-section">
+          <div class="section-header-row">
+            <h3 class="sidebar-section-title">Categories</h3>
+            <button id="addCategoryBtn" class="icon-action-btn" title="Add Custom Category">
+              <i data-lucide="plus-circle"></i>
+            </button>
+          </div>
+          <ul class="category-list" id="sidebarCategoryList">
+            <!-- Dynamically populated categories -->
+          </ul>
+        </div>
+
+        <!-- Analytics Quick View -->
+        <div class="sidebar-section progress-section">
+          <h3 class="sidebar-section-title">Daily Progress</h3>
+          <div class="progress-ring-container">
+            <svg class="progress-ring" width="120" height="120">
+              <circle class="progress-ring__circle-bg" stroke="#334155" stroke-width="8" fill="transparent" r="50" cx="60" cy="60"/>
+              <circle class="progress-ring__circle" id="dailyProgressRing" stroke="url(#gradientAccent)" stroke-width="8" stroke-dasharray="314.16 314.16" stroke-dashoffset="314.16" stroke-linecap="round" fill="transparent" r="50" cx="60" cy="60"/>
+              <defs>
+                <linearGradient id="gradientAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#3B82F6" />
+                  <stop offset="100%" stop-color="#8B5CF6" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="progress-ring-text">
+              <span class="progress-ring-percent" id="dailyProgressRingPercent">0%</span>
+              <span class="progress-ring-label">Done</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Pane: Controls, Task Input, Task Lists / Board / Calendar -->
+      <section class="workspace-main">
+
+        <!-- Task Input Section (Collapsible & Premium) -->
+        <div class="task-input-section" id="taskInputContainer">
+          <div class="task-input-header">
+            <div class="input-field-wrapper">
+              <input type="text" id="taskTitleInput" placeholder="What do you need to do today?">
+              <button id="voiceInputBtn" class="voice-btn" title="Voice Input (Simulated/WebSpeech)">
+                <i data-lucide="mic"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="task-input-expanded" id="taskInputExpanded">
+            <div class="expanded-row textarea-row">
+              <textarea id="taskDescInput" placeholder="Add description / details here..."></textarea>
+            </div>
+
+            <div class="expanded-grid">
+              <div class="input-group">
+                <label for="taskCategorySelect"><i data-lucide="tag"></i> Category</label>
+                <select id="taskCategorySelect">
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+
+              <div class="input-group">
+                <label for="taskPrioritySelect"><i data-lucide="flag"></i> Priority</label>
+                <select id="taskPrioritySelect">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+
+              <div class="input-group">
+                <label for="taskDueDateInput"><i data-lucide="calendar-range"></i> Due Date</label>
+                <input type="date" id="taskDueDateInput">
+              </div>
+
+              <div class="input-group">
+                <label for="taskDueTimeInput"><i data-lucide="clock"></i> Due Time</label>
+                <input type="time" id="taskDueTimeInput">
+              </div>
+            </div>
+
+            <div class="expanded-footer">
+              <div class="footer-left">
+                <!-- Color tag selector -->
+                <div class="color-picker-container">
+                  <span class="color-picker-label">Label:</span>
+                  <div class="color-options">
+                    <button type="button" class="color-dot active" data-color="#3B82F6" style="background-color: #3B82F6;"></button>
+                    <button type="button" class="color-dot" data-color="#8B5CF6" style="background-color: #8B5CF6;"></button>
+                    <button type="button" class="color-dot" data-color="#EC4899" style="background-color: #EC4899;"></button>
+                    <button type="button" class="color-dot" data-color="#F59E0B" style="background-color: #F59E0B;"></button>
+                    <button type="button" class="color-dot" data-color="#10B981" style="background-color: #10B981;"></button>
+                    <button type="button" class="color-dot" data-color="#EF4444" style="background-color: #EF4444;"></button>
+                  </div>
+                </div>
+
+                <!-- Emoji Selector -->
+                <div class="emoji-picker-trigger-wrapper">
+                  <button id="emojiPickerBtn" class="btn btn-secondary-outline btn-sm">
+                    <span id="selectedEmojiDisplay">📝</span> Choose Emoji
+                  </button>
+                  <div class="emoji-dropdown-panel" id="emojiDropdownPanel">
+                    <div class="emoji-grid">
+                      <span>📝</span><span>🎯</span><span>💻</span><span>💼</span>
+                      <span>📚</span><span>🛒</span><span>💪</span><span>✈️</span>
+                      <span>💰</span><span>❤️</span><span>💡</span><span>🔥</span>
+                      <span>📌</span><span>🔔</span><span>📅</span><span>🥗</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="footer-right">
+                <button id="cancelAddTaskBtn" class="btn btn-secondary">Cancel</button>
+                <button id="submitAddTaskBtn" class="btn btn-gradient">
+                  <i data-lucide="sparkles"></i> Add Task
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls Toolbar (Views, Sorting, Bulk Operations) -->
+        <div class="workspace-controls">
+          <div class="controls-left">
+            <!-- View Tabs -->
+            <div class="view-tabs">
+              <button class="view-tab-btn active" data-view="list">
+                <i data-lucide="list"></i> List
+              </button>
+              <button class="view-tab-btn" data-view="grid">
+                <i data-lucide="grid"></i> Grid
+              </button>
+              <button class="view-tab-btn" data-view="kanban">
+                <i data-lucide="columns"></i> Kanban
+              </button>
+              <button class="view-tab-btn" data-view="calendar">
+                <i data-lucide="calendar-days"></i> Calendar
+              </button>
+              <button class="view-tab-btn" data-view="analytics">
+                <i data-lucide="bar-chart-2"></i> Analytics
+              </button>
+            </div>
+          </div>
+
+          <div class="controls-right">
+            <!-- Sorting Option -->
+            <div class="sort-wrapper">
+              <label for="taskSortSelect"><i data-lucide="arrow-up-down"></i> Sort:</label>
+              <select id="taskSortSelect">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="priority">Priority High → Low</option>
+                <option value="alphabetical">Alphabetical (A-Z)</option>
+                <option value="duedate">Due Date First</option>
+                <option value="completed">Completed First</option>
+                <option value="pending">Pending First</option>
+              </select>
+            </div>
+
+            <!-- More Actions Dropdown -->
+            <div class="actions-dropdown-wrapper">
+              <button id="actionDropdownBtn" class="btn btn-secondary" title="More Actions">
+                <i data-lucide="more-horizontal"></i> Actions
+              </button>
+              <div class="actions-menu" id="actionsMenu">
+                <button id="exportTasksBtn"><i data-lucide="download"></i> Export JSON</button>
+                <button id="importTasksTrigger"><i data-lucide="upload"></i> Import JSON</button>
+                <input type="file" id="importTasksInput" accept=".json" style="display: none;">
+                <button id="downloadPdfBtn"><i data-lucide="file-text"></i> Download PDF</button>
+                <button id="printTasksBtn"><i data-lucide="printer"></i> Print Tasks</button>
+                <div class="dropdown-divider"></div>
+                <button id="clearCompletedBtn" class="text-danger"><i data-lucide="trash-2"></i> Clear Completed</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Selection Action Bar (Shown when items are selected) -->
+        <div class="bulk-action-bar" id="bulkActionBar">
+          <div class="bulk-info">
+            <input type="checkbox" id="bulkSelectAllCheckbox">
+            <span id="bulkSelectedCount">0 tasks selected</span>
+          </div>
+          <div class="bulk-actions-buttons">
+            <button id="bulkCompleteBtn" class="btn btn-success-light btn-sm">
+              <i data-lucide="check"></i> Complete Selected
+            </button>
+            <button id="bulkDeleteBtn" class="btn btn-danger-light btn-sm">
+              <i data-lucide="trash"></i> Delete Selected
+            </button>
+            <button id="bulkCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Content Panel -->
+        <div class="views-content-container">
+
+          <!-- Empty State -->
+          <div class="empty-state-illustration" id="emptyStateContainer">
+            <div class="empty-svg-wrapper">
+              <!-- Inline SVG illustration -->
+              <svg viewBox="0 0 200 200" width="180" height="180" class="floating-illustration">
+                <defs>
+                  <linearGradient id="svgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.2"/>
+                    <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.2"/>
+                  </linearGradient>
+                  <linearGradient id="svgLineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3B82F6"/>
+                    <stop offset="100%" stop-color="#8B5CF6"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="100" cy="100" r="80" fill="url(#svgGrad)" stroke="url(#svgLineGrad)" stroke-width="1.5" stroke-dasharray="6 4" />
+                <path d="M70,85 L90,105 L135,60" fill="none" stroke="url(#svgLineGrad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="draw-check" />
+                <rect x="60" y="130" width="80" height="8" rx="4" fill="#334155" />
+                <rect x="75" y="145" width="50" height="6" rx="3" fill="#334155" opacity="0.6" />
+              </svg>
+            </div>
+            <h3>Organize Your Day Beautifully</h3>
+            <p>No tasks found. Click "Add New Task" or use the input box above to design your day.</p>
+            <button id="emptyStateAddBtn" class="btn btn-gradient btn-sm">Create First Task</button>
+          </div>
+
+          <!-- LIST & GRID VIEWS -->
+          <div class="view-panel active" id="listGridViewPanel">
+            <div class="tasks-container list-layout" id="tasksListGridContainer">
+              <!-- Task cards dynamically rendered here -->
+            </div>
+          </div>
+
+          <!-- KANBAN BOARD VIEW -->
+          <div class="view-panel" id="kanbanViewPanel">
+            <div class="kanban-board">
+              <div class="kanban-column" data-status="pending">
+                <div class="kanban-column-header">
+                  <div class="column-title">
+                    <span class="column-dot bg-warning"></span>
+                    <span>To-Do</span>
+                    <span class="column-count" id="kanbanCountTodo">0</span>
+                  </div>
+                </div>
+                <div class="kanban-cards-container" id="kanbanTodoContainer">
+                  <!-- Kanban Task Cards -->
+                </div>
+              </div>
+
+              <div class="kanban-column" data-status="inprogress">
+                <div class="kanban-column-header">
+                  <div class="column-title">
+                    <span class="column-dot bg-primary"></span>
+                    <span>In Progress</span>
+                    <span class="column-count" id="kanbanCountProgress">0</span>
+                  </div>
+                </div>
+                <div class="kanban-cards-container" id="kanbanProgressContainer">
+                  <!-- Kanban Task Cards -->
+                </div>
+              </div>
+
+              <div class="kanban-column" data-status="completed">
+                <div class="kanban-column-header">
+                  <div class="column-title">
+                    <span class="column-dot bg-success"></span>
+                    <span>Completed</span>
+                    <span class="column-count" id="kanbanCountCompleted">0</span>
+                  </div>
+                </div>
+                <div class="kanban-cards-container" id="kanbanCompletedContainer">
+                  <!-- Kanban Task Cards -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CALENDAR VIEW -->
+          <div class="view-panel" id="calendarViewPanel">
+            <div class="calendar-container">
+              <div class="calendar-header">
+                <button id="calendarPrevMonthBtn" class="icon-action-btn"><i data-lucide="chevron-left"></i></button>
+                <h3 id="calendarMonthYearDisplay">June 2026</h3>
+                <button id="calendarNextMonthBtn" class="icon-action-btn"><i data-lucide="chevron-right"></i></button>
+              </div>
+              <div class="calendar-weekdays">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+              </div>
+              <div class="calendar-grid" id="calendarGrid">
+                <!-- Calendar cells dynamically generated -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ANALYTICS DASHBOARD PANEL -->
+          <div class="view-panel" id="analyticsViewPanel">
+            <div class="analytics-layout">
+              <div class="chart-container-large card">
+                <h3>Task Productivity Trends</h3>
+                <div class="canvas-wrapper">
+                  <canvas id="productivityTrendChart"></canvas>
+                </div>
+              </div>
+
+              <div class="analytics-grid">
+                <div class="chart-card card">
+                  <h3>Task Status Breakdown</h3>
+                  <div class="canvas-wrapper-small">
+                    <canvas id="statusBreakdownChart"></canvas>
+                  </div>
+                </div>
+
+                <div class="chart-card card">
+                  <h3>Category Performance</h3>
+                  <div class="canvas-wrapper-small">
+                    <canvas id="categoryBreakdownChart"></canvas>
+                  </div>
+                </div>
+
+                <div class="chart-card card">
+                  <h3>Priority Allocation</h3>
+                  <div class="canvas-wrapper-small">
+                    <canvas id="priorityBreakdownChart"></canvas>
+                  </div>
+                </div>
+
+                <div class="analytics-summary-card card">
+                  <h3>Weekly Productivity Summary</h3>
+                  <div class="summary-details">
+                    <div class="summary-row">
+                      <span>Weekly Goal Completion</span>
+                      <strong id="weeklyGoalPercent">0%</strong>
+                    </div>
+                    <div class="summary-progress-bar">
+                      <div class="summary-progress-fill" id="weeklyGoalProgressFill" style="width: 0%;"></div>
+                    </div>
+                    <div class="summary-stats-grid">
+                      <div class="mini-stat">
+                        <span class="label">Completed</span>
+                        <span class="val" id="summaryCompletedCount">0</span>
+                      </div>
+                      <div class="mini-stat">
+                        <span class="label">Created</span>
+                        <span class="val" id="summaryCreatedCount">0</span>
+                      </div>
+                      <div class="mini-stat">
+                        <span class="label">Overdue</span>
+                        <span class="val text-danger" id="summaryOverdueCount">0</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div class="footer-left">
+        <span>ZenithTask 1.0 // Premium Personal Dashboard</span>
+      </div>
+      <div class="footer-right">
+        <span>Press <kbd>?</kbd> for Keyboard Shortcuts</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- TASK EDIT DIALOG / MODAL -->
+  <div class="modal-overlay" id="taskEditModal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h2>Edit Task</h2>
+        <button class="modal-close-btn" id="closeEditModalBtn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editTaskId">
+        <div class="input-group full-width">
+          <label for="editTaskTitle"><i data-lucide="type"></i> Title</label>
+          <input type="text" id="editTaskTitle" placeholder="Task title">
+        </div>
+        <div class="input-group full-width">
+          <label for="editTaskDesc"><i data-lucide="align-left"></i> Description</label>
+          <textarea id="editTaskDesc" placeholder="Task description"></textarea>
+        </div>
+        <div class="modal-grid">
+          <div class="input-group">
+            <label for="editTaskCategory"><i data-lucide="tag"></i> Category</label>
+            <select id="editTaskCategory">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="editTaskPriority"><i data-lucide="flag"></i> Priority</label>
+            <select id="editTaskPriority">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="editTaskDueDate"><i data-lucide="calendar"></i> Due Date</label>
+            <input type="date" id="editTaskDueDate">
+          </div>
+          <div class="input-group">
+            <label for="editTaskDueTime"><i data-lucide="clock"></i> Due Time</label>
+            <input type="time" id="editTaskDueTime">
+          </div>
+        </div>
+
+        <div class="modal-actions-row">
+          <div class="color-picker-container">
+            <span class="color-picker-label">Label:</span>
+            <div class="color-options" id="editColorOptions">
+              <button type="button" class="color-dot" data-color="#3B82F6" style="background-color: #3B82F6;"></button>
+              <button type="button" class="color-dot" data-color="#8B5CF6" style="background-color: #8B5CF6;"></button>
+              <button type="button" class="color-dot" data-color="#EC4899" style="background-color: #EC4899;"></button>
+              <button type="button" class="color-dot" data-color="#F59E0B" style="background-color: #F59E0B;"></button>
+              <button type="button" class="color-dot" data-color="#10B981" style="background-color: #10B981;"></button>
+              <button type="button" class="color-dot" data-color="#EF4444" style="background-color: #EF4444;"></button>
+            </div>
+          </div>
+          <!-- Emoji picker trigger -->
+          <div class="emoji-picker-trigger-wrapper">
+            <button id="editEmojiPickerBtn" class="btn btn-secondary-outline btn-sm">
+              <span id="editSelectedEmojiDisplay">📝</span> Emoji
+            </button>
+            <div class="emoji-dropdown-panel" id="editEmojiDropdownPanel">
+              <div class="emoji-grid" id="editEmojiGrid">
+                <span>📝</span><span>🎯</span><span>💻</span><span>💼</span>
+                <span>📚</span><span>🛒</span><span>💪</span><span>✈️</span>
+                <span>💰</span><span>❤️</span><span>💡</span><span>🔥</span>
+                <span>📌</span><span>🔔</span><span>📅</span><span>🥗</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelEditModalBtn">Cancel</button>
+        <button class="btn btn-gradient" id="saveEditModalBtn">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM CATEGORY ADD MODAL -->
+  <div class="modal-overlay" id="customCategoryModal">
+    <div class="modal-container max-w-sm">
+      <div class="modal-header">
+        <h2>New Category</h2>
+        <button class="modal-close-btn" id="closeCategoryModalBtn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group full-width">
+          <label for="newCategoryName">Category Name</label>
+          <input type="text" id="newCategoryName" placeholder="e.g. Health, Finance, Travel...">
+        </div>
+        <div class="input-group full-width">
+          <label>Category Color Theme</label>
+          <div class="color-options justify-start" id="newCategoryColors">
+            <button type="button" class="color-dot active" data-color="#3B82F6" style="background-color: #3B82F6;"></button>
+            <button type="button" class="color-dot" data-color="#8B5CF6" style="background-color: #8B5CF6;"></button>
+            <button type="button" class="color-dot" data-color="#10B981" style="background-color: #10B981;"></button>
+            <button type="button" class="color-dot" data-color="#F59E0B" style="background-color: #F59E0B;"></button>
+            <button type="button" class="color-dot" data-color="#EF4444" style="background-color: #EF4444;"></button>
+            <button type="button" class="color-dot" data-color="#EC4899" style="background-color: #EC4899;"></button>
+            <button type="button" class="color-dot" data-color="#06B6D4" style="background-color: #06B6D4;"></button>
+            <button type="button" class="color-dot" data-color="#14B8A6" style="background-color: #14B8A6;"></button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelCategoryModalBtn">Cancel</button>
+        <button class="btn btn-gradient" id="saveCategoryModalBtn">Create Category</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS DIALOG -->
+  <div class="modal-overlay" id="shortcutsModal">
+    <div class="modal-container max-w-sm">
+      <div class="modal-header">
+        <h2>Keyboard Shortcuts</h2>
+        <button class="modal-close-btn" id="closeShortcutsModalBtn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="shortcuts-list">
+          <div class="shortcut-item">
+            <span>Focus Search Bar</span>
+            <kbd>/</kbd>
+          </div>
+          <div class="shortcut-item">
+            <span>Toggle Theme</span>
+            <kbd>T</kbd>
+          </div>
+          <div class="shortcut-item">
+            <span>Open Help Menu</span>
+            <kbd>?</kbd>
+          </div>
+          <div class="shortcut-item">
+            <span>New Task Box</span>
+            <kbd>N</kbd>
+          </div>
+          <div class="shortcut-item">
+            <span>Esc (Close Modal / Expand)</span>
+            <kbd>Esc</kbd>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary btn-full-width" id="closeShortcutsFooterBtn">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Custom Javascript -->
+  <script src="app.js"></script>
+</body>
+</html>
